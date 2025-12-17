@@ -24,11 +24,10 @@ class AbsensiController extends Controller
 
     public function cekin()
     {
-        $userId = auth()->id(); // ID user yang login
+        $userId = auth()->id();
         $today = now()->toDateString();
         $currentTime = now()->format('H:i:s');
 
-        // 1. Cek jadwal user hari ini
         $userShift = UserShift::where('user_id', $userId)
             ->whereDate('berlaku_mulai', '<=', $today)
             ->whereDate('berlaku_sampai', '>=', $today)
@@ -55,6 +54,48 @@ class AbsensiController extends Controller
                         'message' => 'anda terlambat, tidak bisa cekin'
                     ], 400);
                 }
+            }
+        }
+    }
+
+    public function checkOut(Request $request)
+    {
+        $employeeId = auth()->id();
+        $today = now()->toDateString();
+        $currentTime = now()->format('H:i:s');
+
+        // 1. Ambil absensi terakhir yang BELUM checkout
+        $attendance = Absensi::where('user_id', $employeeId)
+            ->whereNull('waktu_keluar')
+            ->latest('waktu_masuk')
+            ->first();
+
+        if (!$attendance) {
+            return response()->json([
+                'message' => 'Anda belum melakukan check-in atau sudah check-out'
+            ], 400);
+        }
+
+        // 2. Ambil shift
+        $userShift = UserShift::where('user_id', $employeeId)
+            ->whereDate('berlaku_mulai', '<=', $today)
+            ->whereDate('berlaku_sampai', '>=', $today)
+            ->first();
+        $shift = Shift::find($userShift->shift_id);
+
+        if (!$shift) {
+            return response()->json([
+                'message' => 'Data shift tidak ditemukan'
+            ], 404);
+        } else {
+            if ($currentTime < $shift->jam_keluar) {
+                return response()->json([
+                    'message' => 'belum waktu jam Keluar silahkan kembali bekerja'
+                ], 400);
+            } else {
+                return response()->json([
+                    'message' => 'Berhasil cekout'
+                ], 200);
             }
         }
     }
